@@ -1,0 +1,26 @@
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/ate_agent.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/ate_agent.c
+index ef9f5ac..dd04657 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/ate_agent.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/ate_agent.c
+@@ -1369,10 +1369,10 @@ INT32 set_ate_ru_info(RTMP_ADAPTER *ad, RTMP_STRING *Arg)
+ 		if (ate_op->set_ru_info)
+ 			ate_op->set_ru_info(ad, band_idx, Arg);
+ 		else
+-			MTWF_DBG(pAd, DBG_CAT_TEST, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
++			MTWF_DBG(ad, DBG_CAT_TEST, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+ 				"handler not registered, dismissed!\n");
+ 	} else {
+-		MTWF_DBG(pAd, DBG_CAT_TEST, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "Invalid string\n");
++		MTWF_DBG(ad, DBG_CAT_TEST, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "Invalid string\n");
+ 	}
+ 
+ 	return ret;
+@@ -6367,7 +6367,7 @@ INT32 SetATE(
+ 				} else
+ 					Ret = chip_dbg->check_txv(pAd->hdev_ctrl, "Rate", entry->phy_param.rate, control_band_idx);
+ 				if (phy_mode < MODE_HTMIX)
+-					Ret = chip_dbg->check_txv(pAd->hdev_ctrl, "NSTS", 0);
++					Ret = chip_dbg->check_txv(pAd->hdev_ctrl, "NSTS", 0, control_band_idx);
+ 				else if (phy_mode < MODE_VHT)
+ 					Ret = chip_dbg->check_txv(pAd->hdev_ctrl, "NSTS", (entry->phy_param.rate >> 3), control_band_idx);
+ 				else

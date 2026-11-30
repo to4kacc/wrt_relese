@@ -76,6 +76,24 @@ apply_newland_wr8103_support() {
         echo "错误：mt_wifi 缺失宏修复补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # ate_agent.c 源码缺陷：set_ate_ru_info 非 WLAN_SERVICE 分支误用未定义的 pAd；
+    # SetATE 中一处 check_txv() 调用缺少 band_idx 参数。
+    local ate_patch="$BASE_PATH/patches/006-fix-mt-wifi-ate-agent.patch"
+    if [ ! -s "$ate_patch" ]; then
+        echo "错误：缺少 mt_wifi ate_agent 修复补丁：$ate_patch" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$ate_patch"; then
+        git -C "$BUILD_DIR" apply "$ate_patch" || return 1
+        echo "已应用 mt_wifi ate_agent 修复补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$ate_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi ate_agent 修复，无需重复应用。"
+    else
+        echo "错误：mt_wifi ate_agent 修复补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {
