@@ -57,6 +57,7 @@ stage_repo_checkout() {
     cd "$BUILD_DIR"
     clean_up
     reset_feeds_conf
+    apply_newland_wr8103_support
 }
 
 stage_upstream_feeds_update() {

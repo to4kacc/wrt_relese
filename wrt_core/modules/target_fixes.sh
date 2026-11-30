@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
 # 目标平台与基础系统修正。
 
+apply_newland_wr8103_support() {
+    # 此补丁只适用于指定 MTK 6.6 源码，避免影响其他设备的上游。
+    case "${REPO_URL%.git}:$REPO_BRANCH" in
+        https://github.com/to4kacc/immortalwrt-mt798x-6.6-padavanonly:openwrt-24.10-6.6) ;;
+        *) return 0 ;;
+    esac
+
+    local patch_file="$BASE_PATH/patches/002-mediatek-add-newland-nl-wr8103.patch"
+    if [ ! -s "$patch_file" ]; then
+        echo "错误：缺少 NL-WR8103 设备补丁：$patch_file" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$patch_file"; then
+        git -C "$BUILD_DIR" apply "$patch_file" || return 1
+        echo "已应用 Newland NL-WR8103 设备支持补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$patch_file" 2>/dev/null; then
+        echo "源码已包含 Newland NL-WR8103 补丁，无需重复应用。"
+    else
+        echo "错误：NL-WR8103 补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
+}
+
 remove_tweaked_packages() {
     local target_mk="$BUILD_DIR/include/target.mk"
     if [ -f "$target_mk" ]; then

@@ -86,6 +86,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 | Gemtek | W1701K | `gemtek_w1701k_immwrt` |
 | SuperGateway | S20M | `supergateway_s20m_immwrt` |
 | Nokia | XG-040G-MD UBI | `nokia_040g_immwrt` |
+| Newland | NL-WR8103（MT7981B） | `newland_nl-wr8103_immwrt` |
 | x86 | X64 | `x64_immwrt` |
 
 示例：
@@ -163,3 +164,20 @@ uci commit fwx
 ```
 
 命令执行完成后，OAF 即完成首次初始化并启动。
+
+## 10. GitHub Actions 编译 Newland NL-WR8103
+
+1. 将本次改动提交到本仓库的 `main` 分支。
+2. 打开仓库的 **Actions → Build WRT → Run workflow**。
+3. 分支选择 `main`，设备选择 `newland_nl-wr8103_immwrt`。
+4. 首次构建建议将 `add_fragments` 留空，在 `remove_fragments` 填入 `proxy`，先验证基础固件；需要默认代理软件组合时再将 `remove_fragments` 留空。
+5. 点击 **Run workflow**，在运行记录的 **Build Firmware** 步骤查看日志。
+6. 成功后在该次运行页面底部的 **Artifacts** 下载名称包含 `newland_nl-wr8103_immwrt` 的固件压缩包。
+
+此设备拉取 `to4kacc/immortalwrt-mt798x-6.6-padavanonly` 的 `openwrt-24.10-6.6` 分支，随后自动应用 `wrt_core/patches/002-mediatek-add-newland-nl-wr8103.patch`。不要求事先将设备移植推送到固件源码仓库。补丁在源码复位后、feeds 更新前应用；若与当前源码冲突，会停止构建并提示错误。
+
+设备配置使用 `mediatek/filogic` 平台和 MTK 无线驱动，输出设备名包含 `newland_nl-wr8103` 的 `factory.bin`、`sysupgrade.bin` 等文件。当前沿用公共基础软件包配置，移除 `proxy` 只会排除代理片段，不是最小化固件。
+
+`Build WRT` 上传构建产物；`Release WRT` 会按已有工作流发布 Release，首次验证建议使用前者。无需额外创建个人访问令牌即可运行构建工作流。
+
+本次接入尚未完成 GitHub Actions 全量编译和实机测试。`factory.bin` 是 UBI 镜像，不代表原厂 Web 升级包；刷写方式须与设备当前 Bootloader 和分区布局匹配。
