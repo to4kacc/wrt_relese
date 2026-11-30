@@ -1,0 +1,16 @@
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/os/linux/rt_profile.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/os/linux/rt_profile.c
+index cbdf65c..7352292 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/os/linux/rt_profile.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/os/linux/rt_profile.c
+@@ -1411,7 +1411,11 @@ void announce_802_11_radiotap_packet(RTMP_ADAPTER *pAd, PNDIS_PACKET pPacket, st
+ 	if (pOSPkt->dev == NULL)
+ 		RELEASE_NDIS_PACKET(pAd, pPacket, NDIS_STATUS_FAILURE);
+ 	else
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0)
++		netif_rx(pOSPkt);
++#else
+ 		netif_rx_ni(pOSPkt);
++#endif
+
+ }
+ #endif

@@ -41,6 +41,23 @@ apply_newland_wr8103_support() {
         echo "错误：mt_wifi ScanTab 修复补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # 内核 5.18+ 移除了 netif_rx_ni()，SNIFFER_RADIOTAP_SUPPORT 下会触发隐式声明错误。
+    local netif_patch="$BASE_PATH/patches/004-fix-mt-wifi-netif-rx-ni.patch"
+    if [ ! -s "$netif_patch" ]; then
+        echo "错误：缺少 mt_wifi netif_rx 兼容性修复补丁：$netif_patch" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$netif_patch"; then
+        git -C "$BUILD_DIR" apply "$netif_patch" || return 1
+        echo "已应用 mt_wifi netif_rx 兼容性修复补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$netif_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi netif_rx 兼容性修复，无需重复应用。"
+    else
+        echo "错误：mt_wifi netif_rx 修复补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {
