@@ -23,6 +23,24 @@ apply_newland_wr8103_support() {
         echo "错误：NL-WR8103 补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # mt_wifi 源码中 ScanTab 只在 MWDS/DOT11K 下声明，但自动信道逻辑无条件使用，
+    # 需在启用 MGMT_TXPWR_CTRL 后补上该声明修复。
+    local scan_tab_patch="$BASE_PATH/patches/003-fix-mt-wifi-scan-tab.patch"
+    if [ ! -s "$scan_tab_patch" ]; then
+        echo "错误：缺少 mt_wifi ScanTab 修复补丁：$scan_tab_patch" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$scan_tab_patch"; then
+        git -C "$BUILD_DIR" apply "$scan_tab_patch" || return 1
+        echo "已应用 mt_wifi ScanTab 声明修复补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$scan_tab_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi ScanTab 声明修复，无需重复应用。"
+    else
+        echo "错误：mt_wifi ScanTab 修复补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {

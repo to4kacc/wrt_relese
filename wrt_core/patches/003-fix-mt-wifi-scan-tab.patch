@@ -1,0 +1,14 @@
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/fsm/ap_mgmt_sync.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/fsm/ap_mgmt_sync.c
+index 3537697..31bb778 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/fsm/ap_mgmt_sync.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/fsm/ap_mgmt_sync.c
+@@ -336,8 +336,8 @@ static BOOLEAN ap_rx_peer_response_updated(struct _RTMP_ADAPTER *pAd,
+ 	struct legacy_rate *legacy_rate = &ie_list->cmm_ies.rate;
+ #if defined(MWDS) || defined(DOT11K_RRM_SUPPORT)
+ 	int BssIdx = 0;
+-	BSS_TABLE *ScanTab = get_scan_tab_by_wdev(pAd, wdev);
+ #endif
++	BSS_TABLE *ScanTab = get_scan_tab_by_wdev(pAd, wdev);
+ #ifdef OCE_SUPPORT
+ 	P_OCE_CTRL	pOceCtrl = &wdev->OceCtrl;
+ 	INT OceBOnlyPresentOldValue;
