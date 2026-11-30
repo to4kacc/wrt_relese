@@ -1,0 +1,65 @@
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
+index d56ec0e..470462b 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
+@@ -42,6 +42,13 @@
+ #include "chip/mt7981.h"
+ #endif
+ 
++/* GET_MAX_PATH is defined in wlan_service net_adaption.h, which is not
++ * included when CONFIG_WLAN_SERVICE is disabled. Define locally. */
++#ifndef GET_MAX_PATH
++#define GET_MAX_PATH(_pchip_cap, _band_idx, _tx_rx) \
++	((_pchip_cap)->mcs_nss.max_path[(_band_idx)][(_tx_rx)])
++#endif
++
+ #define MCAST_WCID_TO_REMOVE 0  /* Pat: TODO */
+ 
+ static struct _ATE_DATA_RATE_MAP cck_mode_mcs_to_data_rate_map[] = {
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/common/sniffer_radiotap.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/common/sniffer_radiotap.c
+index 79e24c4..539043b 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/common/sniffer_radiotap.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/common/sniffer_radiotap.c
+@@ -575,7 +575,11 @@ void send_radiotap_mt7615_monitor_packets(
+ 	memcpy((pOSPkt->data + mtk_rt_hdr->rt_hdr.it_len - MT7615_RMAC_LENGTH), rmac_info_buffer, MT7615_RMAC_LENGTH);
+ #endif
+ #endif
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0)
++	netif_rx(pOSPkt);
++#else
+ 	netif_rx_ni(pOSPkt);
++#endif
+ #ifdef SNIFFER_MT7615_RMAC_INC
+ 	os_free_mem(rmac_info_buffer);
+ #endif
+@@ -1127,7 +1131,11 @@ void send_radiotap_monitor_packets(
+ 	pOSPkt->pkt_type = PACKET_OTHERHOST;
+ 	pOSPkt->protocol = __constant_htons(ETH_P_80211_RAW);
+ 	pOSPkt->ip_summed = CHECKSUM_NONE;
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0)
++	netif_rx(pOSPkt);
++#else
+ 	netif_rx_ni(pOSPkt);
++#endif
+ 	return;
+ err_free_sk_buff:
+ 	RELEASE_NDIS_PACKET(NULL, pRxPacket, NDIS_STATUS_FAILURE);
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/mcu/mt_cmd.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/mcu/mt_cmd.c
+index 0ebf870..339fc62 100644
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/mcu/mt_cmd.c
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/mcu/mt_cmd.c
+@@ -39,6 +39,14 @@
+ /* #include "hdev/hdev.h" */
+ 
+ /*  */
++/* GET_MAX_PATH is defined in wlan_service net_adaption.h, which is not
++ * included in this translation unit. Define it locally to avoid implicit
++ * declaration error on the chip capability accessor. */
++#ifndef GET_MAX_PATH
++#define GET_MAX_PATH(_pchip_cap, _band_idx, _tx_rx) \
++	((_pchip_cap)->mcs_nss.max_path[(_band_idx)][(_tx_rx)])
++#endif
++
+ /* Define for chip_cmd_tx retry count */
+ /*  */
+ #define MT_CMD_RETRY_COUNT 5

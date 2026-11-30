@@ -58,6 +58,24 @@ apply_newland_wr8103_support() {
         echo "错误：mt_wifi netif_rx 修复补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # CONFIG_WLAN_SERVICE 未启用时 net_adaption.h 不被包含，mt_cmd.c/mt_testmode.c
+    # 使用的 GET_MAX_PATH 未定义；sniffer_radiotap.c 仍有 netif_rx_ni 调用。
+    local macros_patch="$BASE_PATH/patches/005-fix-mt-wifi-missing-macros.patch"
+    if [ ! -s "$macros_patch" ]; then
+        echo "错误：缺少 mt_wifi 缺失宏修复补丁：$macros_patch" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$macros_patch"; then
+        git -C "$BUILD_DIR" apply "$macros_patch" || return 1
+        echo "已应用 mt_wifi 缺失宏修复补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$macros_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi 缺失宏修复，无需重复应用。"
+    else
+        echo "错误：mt_wifi 缺失宏修复补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {
