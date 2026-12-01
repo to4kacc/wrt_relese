@@ -94,6 +94,24 @@ apply_newland_wr8103_support() {
         echo "错误：mt_wifi ate_agent 修复补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # CONFIG_WLAN_SERVICE 未启用时 net_adaption.h 不被包含，
+    # testmode_ioctl.c 使用的 TEST_DBDC_BAND_NUM 未定义。
+    local dbdc_patch="$BASE_PATH/patches/007-fix-mt-wifi-test-dbdc-band-num.patch"
+    if [ ! -s "$dbdc_patch" ]; then
+        echo "错误：缺少 mt_wifi TEST_DBDC_BAND_NUM 修复补丁：$dbdc_patch" >&2
+        return 1
+    fi
+
+    if git -C "$BUILD_DIR" apply --check "$dbdc_patch"; then
+        git -C "$BUILD_DIR" apply "$dbdc_patch" || return 1
+        echo "已应用 mt_wifi TEST_DBDC_BAND_NUM 修复补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$dbdc_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi TEST_DBDC_BAND_NUM 修复，无需重复应用。"
+    else
+        echo "错误：mt_wifi TEST_DBDC_BAND_NUM 修复补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {
