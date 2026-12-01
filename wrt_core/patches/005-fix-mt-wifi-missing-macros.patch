@@ -1,8 +1,8 @@
 diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
-index d56ec0e..470462b 100644
+index d56ec0e..3720ce4 100644
 --- a/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
 +++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/ate/mt_mac/mt_testmode.c
-@@ -42,6 +42,13 @@
+@@ -42,6 +42,33 @@
  #include "chip/mt7981.h"
  #endif
  
@@ -11,6 +11,26 @@ index d56ec0e..470462b 100644
 +#ifndef GET_MAX_PATH
 +#define GET_MAX_PATH(_pchip_cap, _band_idx, _tx_rx) \
 +	((_pchip_cap)->mcs_nss.max_path[(_band_idx)][(_tx_rx)])
++#endif
++
++/* PREK_* enums and u_int32 are defined in wlan_service operation.h /
++ * sys_adaption.h, which are unavailable when CONFIG_WLAN_SERVICE is
++ * disabled. Define locally (same values) so the ATE pre-calibration
++ * routines compile. */
++#ifndef PREK_GROUP_CLEAN
++#define PREK_GROUP_CLEAN 0
++#define PREK_GROUP_DUMP 1
++#define PREK_GROUP_PROC 2
++#define PREK_DPD_CLEAN 0
++#define PREK_DPD_DUMP 1
++#define PREK_DPD_5G_PROC 2
++#define PREK_DPD_2G_PROC 3
++#define PREK_DPD_6G_PROC 4
++#endif
++
++#ifndef u_int32_defined
++#define u_int32_defined
++typedef unsigned int u_int32;
 +#endif
 +
  #define MCAST_WCID_TO_REMOVE 0  /* Pat: TODO */
