@@ -187,7 +187,7 @@ uci commit fwx
 `Auto Build WR8103` 工作流会定时检查 WR8103 的上游源码是否出现新提交，检测到变化后自动调用 `Build WRT` 完成编译，固件产物上传到该次运行的 Artifacts。
 
 - **检查频率**：默认每 6 小时一次（UTC 00:00 / 06:00 / 12:00 / 18:00）。也可在 **Actions → Auto Build WR8103 → Run workflow** 手动触发，勾选 `force` 可跳过变化检查直接编译。
-- **上游来源**：默认从 `wrt_core/compilecfg/newland_nl-wr8103_immwrt.ini` 读取 `REPO_URL` 和 `REPO_BRANCH`（当前为 `Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly` 的 `openwrt-24.10-6.6`）。如需换源，可在仓库 **Settings → Secrets and variables → Actions → Variables** 中配置 `WR8103_UPSTREAM_REPO`（格式 `owner/repo`）和/或 `WR8103_UPSTREAM_BRANCH` 覆盖。
+- **上游来源**：默认从 `wrt_core/compilecfg/newland_nl-wr8103_immwrt.ini` 读取 `REPO_URL` 和 `REPO_BRANCH`（当前为 `Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly` 的 `openwrt-24.10-6.6`）。如需换源，必须修改该 ini 及 `wrt_core/modules/target_fixes.sh` 中的白名单。仓库变量 `WR8103_UPSTREAM_REPO` / `WR8103_UPSTREAM_BRANCH` 只改变“检查哪个源码”，不改变实际编译用的源码。
 - **去重状态**：最近一次成功编译对应的 `仓库|分支|提交` 保存在 `.github/state/wr8103-upstream.sha`。仓库、分支或提交任一发生变化（或手动 `force`）即触发编译；编译失败不会写入状态，下一次检查会自动重试。
 - **首次运行**：状态文件中的提交部分初始为全零占位符，因此首次检查会触发一次完整编译。
 - **凭据**：定时任务使用仓库自带的 `GITHUB_TOKEN`，无需额外 PAT；只有写入状态文件的 `record` 作业拥有 `contents: write` 权限。

@@ -61,7 +61,7 @@ update_vantage() {
     rm -rf "$tmp_dir"
 
     local compatibility_patch="$BASE_PATH/patches/luci-theme-vantage-bootstrap-migration.patch"
-    # 上游为 padavanonly 派生树（例如 to4kacc 的分支）时，boot 脚本结构与
+    # 上游为 padavanonly 派生树（例如 Yuzhii0718 的分支）时，boot 脚本结构与
     # padavanonly 迁移补丁一致；bootstrap 补丁的上下文不适用。
     if [[ "$REPO_URL" == *"padavanonly"* &&
           "$REPO_BRANCH" == "openwrt-24.10-6.6" ]]; then
