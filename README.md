@@ -181,3 +181,16 @@ uci commit fwx
 `Build WRT` 上传构建产物；`Release WRT` 会按已有工作流发布 Release，首次验证建议使用前者。无需额外创建个人访问令牌即可运行构建工作流。
 
 本次接入尚未完成 GitHub Actions 全量编译和实机测试。`factory.bin` 是 UBI 镜像，不代表原厂 Web 升级包；刷写方式须与设备当前 Bootloader 和分区布局匹配。
+
+## 11. 上游更新自动编译 WR8103
+
+`Auto Build WR8103` 工作流会定时检查 WR8103 的上游源码是否出现新提交，检测到变化后自动调用 `Build WRT` 完成编译，固件产物上传到该次运行的 Artifacts。
+
+- **检查频率**：默认每 6 小时一次（UTC 00:00 / 06:00 / 12:00 / 18:00）。也可在 **Actions → Auto Build WR8103 → Run workflow** 手动触发，勾选 `force` 可跳过变化检查直接编译。
+- **上游来源**：默认从 `wrt_core/compilecfg/newland_nl-wr8103_immwrt.ini` 读取 `REPO_URL` 和 `REPO_BRANCH`。如需换源，可在仓库 **Settings → Secrets and variables → Actions → Variables** 中配置 `WR8103_UPSTREAM_REPO`（格式 `owner/repo`）和/或 `WR8103_UPSTREAM_BRANCH` 覆盖。
+- **去重状态**：最近一次成功编译对应的上游提交保存在 `.github/state/wr8103-upstream.sha`。仅当提交变化或手动 `force` 时才触发编译；编译失败不会写入状态，下一次检查会自动重试。
+- **首次运行**：状态文件初始为全零占位符，因此首次检查会触发一次完整编译。
+- **凭据**：定时任务使用仓库自带的 `GITHUB_TOKEN`，无需额外 PAT；只有写入状态文件的 `record` 作业拥有 `contents: write` 权限。
+
+如需在上游更新时直接发布 Release，可将 `auto_build_wr8103.yml` 中 `build` 作业的 `uses` 改为 `./.github/workflows/release_wrt.yml`，并把该作业的 `permissions` 设为 `contents: write`。调整检查频率可修改该工作流顶部的 `cron` 表达式。
+

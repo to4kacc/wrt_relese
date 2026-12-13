@@ -2,6 +2,22 @@ name: Release WRT
 run-name: Release - ${{ inputs.model }}
 
 on:
+  workflow_call:
+    inputs:
+      model:
+        required: true
+        description: Device Model
+        type: string
+      add_fragments:
+        required: false
+        description: Add config fragments, comma separated
+        type: string
+        default: ""
+      remove_fragments:
+        required: false
+        description: Remove default config fragments, comma separated
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       model:

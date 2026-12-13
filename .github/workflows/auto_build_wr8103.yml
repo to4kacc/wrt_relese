@@ -1,0 +1,156 @@
+name: Auto Build WR8103
+
+run-name: Auto Build WR8103 - ${{ github.event_name }}
+
+# 上游源码（wrt_core/compilecfg/newland_nl-wr8103_immwrt.ini 中的 REPO_URL/REPO_BRANCH）
+# 出现新提交时，自动触发 Build WRT 编译固件。默认每 6 小时检查一次。
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 忽略上游变化检查，强制编译一次
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-build-wr8103
+  cancel-in-progress: false
+
+env:
+  MODEL: newland_nl-wr8103_immwrt
+  STATE_FILE: .github/state/wr8103-upstream.sha
+
+jobs:
+  check:
+    name: Check upstream
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.decide.outputs.changed }}
+      sha: ${{ steps.decide.outputs.sha }}
+      repo: ${{ steps.decide.outputs.repo }}
+      branch: ${{ steps.decide.outputs.branch }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OVERRIDE_REPO: ${{ vars.WR8103_UPSTREAM_REPO }}
+      OVERRIDE_BRANCH: ${{ vars.WR8103_UPSTREAM_BRANCH }}
+      FORCE: ${{ inputs.force || 'false' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Resolve upstream repository and branch
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          ini="wrt_core/compilecfg/${MODEL}.ini"
+          [[ -f "$ini" ]] || { echo "Missing device config: $ini" >&2; exit 1; }
+
+          ini_repo=$(awk -F= '$1 == "REPO_URL" {sub(/\r$/, "", $2); print $2}' "$ini")
+          ini_branch=$(awk -F= '$1 == "REPO_BRANCH" {sub(/\r$/, "", $2); print $2}' "$ini")
+          repo_slug=$(printf '%s' "${ini_repo%.git}" \
+            | sed -E 's#^https?://github\.com/##; s#^git@github\.com:##; s#/$##')
+
+          upstream_repo=${OVERRIDE_REPO:-$repo_slug}
+          upstream_branch=${OVERRIDE_BRANCH:-$ini_branch}
+
+          [[ "$upstream_repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || {
+            echo "Invalid upstream repository: $upstream_repo" >&2
+            exit 1
+          }
+          [[ -n "$upstream_branch" ]] || { echo "Empty upstream branch" >&2; exit 1; }
+
+          branch_path=$(jq -rn --arg b "$upstream_branch" '$b | @uri')
+          sha=$(gh api "repos/${upstream_repo}/commits/${branch_path}" --jq '.sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commit SHA: $sha" >&2; exit 1; }
+
+          printf 'repo=%s\n' "$upstream_repo" >> "$GITHUB_OUTPUT"
+          printf 'branch=%s\n' "$upstream_branch" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Compare with last built commit
+        id: decide
+        shell: bash
+        env:
+          SHA: ${{ steps.resolve.outputs.sha }}
+          REPO: ${{ steps.resolve.outputs.repo }}
+          BRANCH: ${{ steps.resolve.outputs.branch }}
+        run: |
+          set -euo pipefail
+          previous=""
+          if [[ -f "$STATE_FILE" ]]; then
+            previous=$(tr -d '[:space:]' < "$STATE_FILE")
+          fi
+
+          changed=false
+          if [[ "$FORCE" == "true" ]]; then
+            changed=true
+          elif [[ "$SHA" != "$previous" ]]; then
+            changed=true
+          fi
+
+          printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$SHA" >> "$GITHUB_OUTPUT"
+          printf 'repo=%s\n' "$REPO" >> "$GITHUB_OUTPUT"
+          printf 'branch=%s\n' "$BRANCH" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### WR8103 upstream check"
+            echo ""
+            echo "- Upstream: \`${REPO}\` @ \`${BRANCH}\`"
+            echo "- Latest commit: \`$SHA\`"
+            echo "- Last built: \`${previous:-none}\`"
+            echo "- Trigger build: **${changed}**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build WR8103 firmware
+    needs: check
+    if: ${{ needs.check.outputs.changed == 'true' }}
+    uses: ./.github/workflows/build_wrt.yml
+    with:
+      model: newland_nl-wr8103_immwrt
+      add_fragments: ''
+      remove_fragments: ''
+    secrets: inherit
+
+  record:
+    name: Record built commit
+    needs: [check, build]
+    if: ${{ needs.check.outputs.changed == 'true' && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      NEW_SHA: ${{ needs.check.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Persist upstream commit SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$NEW_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid SHA: $NEW_SHA" >&2; exit 1; }
+          mkdir -p "$(dirname "$STATE_FILE")"
+          printf '%s\n' "$NEW_SHA" > "$STATE_FILE"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- "$STATE_FILE"; then
+            echo "State already up to date."
+            exit 0
+          fi
+          git add -- "$STATE_FILE"
+          git commit -m "chore(ci): record WR8103 upstream build at $NEW_SHA"
+          git push origin "HEAD:${{ github.event.repository.default_branch }}"
