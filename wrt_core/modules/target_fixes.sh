@@ -4,7 +4,7 @@
 apply_newland_wr8103_support() {
     # 此补丁只适用于指定 MTK 6.6 源码，避免影响其他设备的上游。
     case "${REPO_URL%.git}:$REPO_BRANCH" in
-        https://github.com/to4kacc/immortalwrt-mt798x-6.6-padavanonly:openwrt-24.10-6.6) ;;
+        https://github.com/Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly:openwrt-24.10-6.6) ;;
         *) return 0 ;;
     esac
 

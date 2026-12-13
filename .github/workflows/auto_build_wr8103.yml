@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       changed: ${{ steps.decide.outputs.changed }}
+      key: ${{ steps.decide.outputs.key }}
       sha: ${{ steps.decide.outputs.sha }}
       repo: ${{ steps.decide.outputs.repo }}
       branch: ${{ steps.decide.outputs.branch }}
@@ -85,19 +86,21 @@ jobs:
           BRANCH: ${{ steps.resolve.outputs.branch }}
         run: |
           set -euo pipefail
+          current="${REPO}|${BRANCH}|${SHA}"
           previous=""
           if [[ -f "$STATE_FILE" ]]; then
-            previous=$(tr -d '[:space:]' < "$STATE_FILE")
+            previous=$(tr -d '\r\n' < "$STATE_FILE")
           fi
 
           changed=false
           if [[ "$FORCE" == "true" ]]; then
             changed=true
-          elif [[ "$SHA" != "$previous" ]]; then
+          elif [[ "$current" != "$previous" ]]; then
             changed=true
           fi
 
           printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+          printf 'key=%s\n' "$current" >> "$GITHUB_OUTPUT"
           printf 'sha=%s\n' "$SHA" >> "$GITHUB_OUTPUT"
           printf 'repo=%s\n' "$REPO" >> "$GITHUB_OUTPUT"
           printf 'branch=%s\n' "$BRANCH" >> "$GITHUB_OUTPUT"
@@ -107,7 +110,7 @@ jobs:
             echo ""
             echo "- Upstream: \`${REPO}\` @ \`${BRANCH}\`"
             echo "- Latest commit: \`$SHA\`"
-            echo "- Last built: \`${previous:-none}\`"
+            echo "- Last built (repo|branch|commit): \`${previous:-none}\`"
             echo "- Trigger build: **${changed}**"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -130,6 +133,7 @@ jobs:
     permissions:
       contents: write
     env:
+      NEW_KEY: ${{ needs.check.outputs.key }}
       NEW_SHA: ${{ needs.check.outputs.sha }}
     steps:
       - name: Checkout
@@ -141,9 +145,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$NEW_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid SHA: $NEW_SHA" >&2; exit 1; }
+          [[ "$NEW_KEY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\|.+\|[0-9a-f]{40}$ ]] || {
+            echo "Invalid state key: $NEW_KEY" >&2
+            exit 1
+          }
           mkdir -p "$(dirname "$STATE_FILE")"
-          printf '%s\n' "$NEW_SHA" > "$STATE_FILE"
+          printf '%s\n' "$NEW_KEY" > "$STATE_FILE"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
