@@ -125,63 +125,6 @@ jobs:
       remove_fragments: ''
     secrets: inherit
 
-  release:
-    name: Release firmware
-    needs: [check, build]
-    if: ${{ needs.check.outputs.changed == 'true' && needs.build.result == 'success' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Download firmware artifact
-        uses: actions/download-artifact@v7
-        with:
-          pattern: '*_${{ env.MODEL }}'
-          path: artifacts
-          merge-multiple: true
-
-      - name: Resolve release tag
-        id: meta
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # download-artifact v7 平铺解压到 path 根目录，不再生成以 artifact 名为名的子目录，
-          # 因此 tag 需从本 run 的 artifact 列表按名称解析，沿用 <BUILD_DATE>_<model> 约定。
-          tag=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
-            --jq "[.artifacts[].name | select(endswith(\"_${MODEL}\"))] | sort | last // empty")
-          [[ -n "$tag" ]] || { echo "未找到 ${MODEL} 固件 artifact" >&2; exit 1; }
-          count=$(find artifacts -maxdepth 1 -type f | wc -l | tr -d '[:space:]')
-          [[ "$count" -gt 0 ]] || { echo "固件 artifact 为空：artifacts" >&2; exit 1; }
-          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
-          printf 'dir=artifacts\n' >> "$GITHUB_OUTPUT"
-          {
-            echo "### Firmware release"
-            echo ""
-            echo "- Artifact: \`${tag}\`"
-            echo "- Files: ${count}"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Release Firmware
-        uses: softprops/action-gh-release@v3.0.1
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: ${{ steps.meta.outputs.tag }}
-          files: ${{ steps.meta.outputs.dir }}/*.*
-          fail_on_unmatched_files: true
-          body: |
-            ## Newland NL-WR8103 自动编译固件
-
-            - 设备配置：`${{ env.MODEL }}`
-            - 上游源码：`${{ needs.check.outputs.repo }}` @ `${{ needs.check.outputs.branch }}`
-            - 上游提交：`${{ needs.check.outputs.sha }}`
-            - 构建任务：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            - 产物：固件镜像、manifest 与校验文件（见 Assets）
-
-            由 `Auto Build WR8103` 在上游源码更新后自动编译并发布。
-
   record:
     name: Record built commit
     needs: [check, build]
