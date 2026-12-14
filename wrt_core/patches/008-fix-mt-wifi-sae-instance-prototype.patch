@@ -1,0 +1,17 @@
+diff --git a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h
+--- a/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h
++++ b/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h
+@@ -64,6 +64,13 @@
+ 
+ VOID delete_sae_instance(
+ 	IN SAE_INSTANCE *pSaeIns);
++
++/* Upstream 022-fix-saenguine.patch adds delete_saeinstance_entry() in sae.c
++ * and calls it from MacTableDeleteEntry() without a prototype, which breaks
++ * the build with -Werror=implicit-function-declaration. */
++VOID delete_saeinstance_entry(
++	IN SAE_CFG *pSaeCfg,
++	IN MAC_TABLE_ENTRY *pEntry);
+ 
+ UCHAR set_sae_instance_removable(
+ 	IN SAE_CFG * pSaeCfg,
