@@ -112,6 +112,26 @@ apply_newland_wr8103_support() {
         echo "错误：mt_wifi TEST_DBDC_BAND_NUM 修复补丁与当前源码不匹配，停止编译。" >&2
         return 1
     fi
+
+    # 上游 022-fix-saenguine.patch 在 sae.c 中新增 delete_saeinstance_entry()，
+    # 并在 MacTableDeleteEntry() 中调用，却没有在 sae.h 中声明原型，
+    # -Werror=implicit-function-declaration 会导致 mt_wifi 编译失败。
+    local sae_patch="$BASE_PATH/patches/008-fix-mt-wifi-sae-instance-prototype.patch"
+    local sae_header="$BUILD_DIR/package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h"
+    if [ -f "$sae_header" ] && grep -q "delete_saeinstance_entry" "$sae_header"; then
+        echo "源码已包含 mt_wifi SAE 实例清理函数声明，无需补丁。"
+    elif [ ! -s "$sae_patch" ]; then
+        echo "错误：缺少 mt_wifi SAE 实例清理函数声明补丁：$sae_patch" >&2
+        return 1
+    elif git -C "$BUILD_DIR" apply --check "$sae_patch"; then
+        git -C "$BUILD_DIR" apply "$sae_patch" || return 1
+        echo "已应用 mt_wifi SAE 实例清理函数声明补丁。"
+    elif git -C "$BUILD_DIR" apply --reverse --check "$sae_patch" 2>/dev/null; then
+        echo "源码已包含 mt_wifi SAE 实例清理函数声明，无需重复应用。"
+    else
+        echo "错误：mt_wifi SAE 实例清理函数声明补丁与当前源码不匹配，停止编译。" >&2
+        return 1
+    fi
 }
 
 remove_tweaked_packages() {
