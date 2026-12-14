@@ -132,28 +132,35 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Download firmware artifact
         uses: actions/download-artifact@v7
         with:
           pattern: '*_${{ env.MODEL }}'
           path: artifacts
+          merge-multiple: true
 
       - name: Resolve release tag
         id: meta
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          dir=$(find artifacts -mindepth 1 -maxdepth 1 -type d -name "*_${MODEL}" | LC_ALL=C sort | tail -n 1)
-          [[ -n "$dir" ]] || { echo "未找到 ${MODEL} 固件 artifact 目录" >&2; exit 1; }
-          count=$(find "$dir" -maxdepth 1 -type f | wc -l | tr -d '[:space:]')
-          [[ "$count" -gt 0 ]] || { echo "固件 artifact 为空：$dir" >&2; exit 1; }
-          printf 'tag=%s\n' "$(basename "$dir")" >> "$GITHUB_OUTPUT"
-          printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
+          # download-artifact v7 平铺解压到 path 根目录，不再生成以 artifact 名为名的子目录，
+          # 因此 tag 需从本 run 的 artifact 列表按名称解析，沿用 <BUILD_DATE>_<model> 约定。
+          tag=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+            --jq "[.artifacts[].name | select(endswith(\"_${MODEL}\"))] | sort | last // empty")
+          [[ -n "$tag" ]] || { echo "未找到 ${MODEL} 固件 artifact" >&2; exit 1; }
+          count=$(find artifacts -maxdepth 1 -type f | wc -l | tr -d '[:space:]')
+          [[ "$count" -gt 0 ]] || { echo "固件 artifact 为空：artifacts" >&2; exit 1; }
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          printf 'dir=artifacts\n' >> "$GITHUB_OUTPUT"
           {
             echo "### Firmware release"
             echo ""
-            echo "- Artifact: \`$(basename "$dir")\`"
+            echo "- Artifact: \`${tag}\`"
             echo "- Files: ${count}"
           } >> "$GITHUB_STEP_SUMMARY"
 
