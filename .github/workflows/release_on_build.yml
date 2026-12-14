@@ -1,0 +1,80 @@
+name: Release on Build WRT
+
+on:
+  workflow_run:
+    workflows: ['Build WRT']
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-wr8103
+  cancel-in-progress: false
+
+env:
+  MODEL: newland_nl-wr8103_immwrt
+
+jobs:
+  release:
+    name: Release firmware
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+            --jq --arg m "${MODEL}" \
+            '[.artifacts[].name | select(endswith("_" + $m))] | sort | last // empty')
+          [[ -n "$tag" ]] || { echo "No firmware artifact found for ${MODEL}" >&2; exit 1; }
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Firmware release"
+            echo ""
+            echo "- Artifact: \`${tag}\`"
+            echo "- Source run: ${{ github.event.workflow_run.html_url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v7
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: '*_${{ env.MODEL }}'
+          path: artifacts
+          merge-multiple: true
+
+      - name: Verify firmware files
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=$(find artifacts -maxdepth 1 -type f | wc -l | tr -d '[:space:]')
+          [[ "$count" -gt 0 ]] || { echo "Firmware artifact is empty" >&2; exit 1; }
+
+      - name: Release Firmware
+        uses: softprops/action-gh-release@v3.0.1
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          files: artifacts/*.*
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          body: |
+            ## Newland NL-WR8103 自动编译固件
+
+            - 设备配置：`${{ env.MODEL }}`
+            - 构建任务：${{ github.event.workflow_run.html_url }}
+            - 产物：固件镜像、manifest 与校验文件（见 Assets）
+
+            由 `Build WRT` 成功后自动发布。
