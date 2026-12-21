@@ -1,6 +1,6 @@
 --- a/root/usr/share/passwall/app.sh
 +++ b/root/usr/share/passwall/app.sh
-@@ -1068,6 +1068,22 @@ stop_crontab() {
+@@ -1069,6 +1069,22 @@
  	#echolog "清除定时执行命令。"
  }
  
@@ -23,7 +23,7 @@
  get_direct_dns_mode() {
  	# SmartDNS 使用独立直连列表，其余 DNS 分流模式继续读取原来的设置。
  	if [ "$ENABLED_DEFAULT_ACL" = "1" ] && [ "$DNS_SHUNT" = "smartdns" ]; then
-@@ -1271,34 +1287,26 @@ start_dns() {
+@@ -1289,34 +1305,26 @@
  				smartdns_remote_dns="tcp://1.1.1.1"
  			fi
  			local smartdns_default_dns=$(config_n_get @global[0] smartdns_default_dns direct)
@@ -48,7 +48,7 @@
  				-REMOTE_PROXY_SERVER "${GLOBAL_SOCKS_server}" -USE_DEFAULT_DNS "${smartdns_default_dns}" \
  				-REMOTE_DNS "${smartdns_remote_dns}" -DNS_MODE "${DNS_MODE:-socks}" -TUN_DNS "${TUN_DNS}" \
  				-USE_DIRECT_LIST "${USE_DIRECT_LIST}" -USE_PROXY_LIST "${USE_PROXY_LIST}" -USE_BLOCK_LIST "${USE_BLOCK_LIST}" -USE_GFW_LIST "${USE_GFW_LIST}" -CHN_LIST "${CHN_LIST}" \
- 				-NODE "${NODE}" -DEFAULT_PROXY_MODE "${TCP_PROXY_MODE}" -NO_PROXY_IPV6 "${FILTER_PROXY_IPV6:-0}" -NFTFLAG "${nftflag:-0}" \
+ 				-NODE "${NODE}" -DEFAULT_PROXY_MODE "${TCP_PROXY_MODE}" -USE_SHUNT_RULES "$use_shunt_rules" -NO_PROXY_IPV6 "${FILTER_PROXY_IPV6:-0}" -NFTFLAG "${nftflag:-0}" \
 -				-SUBNET "${subnet_ip:-0}" -NO_LOGIC_LOG "${NO_LOGIC_LOG:-0}" \
 -				-LOG "$(config_n_get @global[0] log_smartdns 0)" \
 -				-LOG_LEVEL "$(config_n_get @global[0] smartdns_log_level error)" \
@@ -66,7 +66,7 @@
  			china_ng_listen="127.0.0.1#${smartdns_listen_port},::1#${smartdns_listen_port}"
  			USE_DEFAULT_DNS="chinadns_ng"
  		else
-@@ -1800,6 +1808,7 @@ stop() {
+@@ -1820,6 +1828,7 @@
  	unset XRAY_LOCATION_ASSET
  	unset SS_SYSTEM_DNS_RESOLVER_FORCE_BUILTIN
  	stop_crontab "$1"
@@ -76,7 +76,7 @@
  	[ "1" = "1" ] && {
 --- a/root/usr/share/passwall/helper_smartdns_add.lua
 +++ b/root/usr/share/passwall/helper_smartdns_add.lua
-@@ -2,6 +2,7 @@ local api = require "luci.passwall.api"
+@@ -2,6 +2,7 @@
  
  local var = api.get_args(arg)
  local FLAG = var["-FLAG"]
@@ -84,7 +84,7 @@
  local DIRECT_DNS = var["-DIRECT_DNS"]
  local LOCAL_PORT = tonumber(var["-LOCAL_PORT"]) or 0
  local REMOTE_PROXY_SERVER = var["-REMOTE_PROXY_SERVER"]
-@@ -22,13 +23,6 @@ local NFTFLAG = var["-NFTFLAG"]
+@@ -22,13 +23,6 @@
  local SUBNET = var["-SUBNET"]
  local LISTEN_PORT = var["-LISTEN_PORT"]
  local DNS_REDIRECT = var["-DNS_REDIRECT"] == "1"
@@ -98,7 +98,7 @@
  
  local sys = api.sys
  local fs = api.fs
-@@ -40,7 +34,6 @@ local USER_RULES_PATH = "/etc/passwall/rules"
+@@ -40,7 +34,6 @@
  local CACHE_RULES_PATH = api.CACHE_PATH .. "/user_rules"
  local FLAG_PATH = TMP_PATH .. "/acl/" .. FLAG
  local TMP_CONF_FILE = FLAG_PATH .. "/smartdns.conf"
@@ -106,7 +106,7 @@
  local config_lines = {}
  local tmp_lines = {}
  local USE_GEOVIEW = api.uci_get_c("@global_rules[0]", "enable_geoview")
-@@ -115,21 +108,6 @@ end
+@@ -116,21 +109,6 @@
  
  sys.call("mkdir -p %s" % FLAG_PATH)
  sys.call("mkdir -p %s" % CACHE_RULES_PATH)
@@ -128,7 +128,7 @@
  
  -- 统一生成直连、远程上游，协议和默认端口由 SmartDNS 根据 URL 识别。
  local function make_server_param(endpoint)
-@@ -189,57 +167,13 @@ end
+@@ -190,57 +168,13 @@
  local force_https_soa = api.uci_get_c("@global[0]", "force_https_soa") or 0
  local force_qtype_soa = tonumber(force_https_soa) == 1 and "force-qtype-SOA 65" or "force-qtype-SOA -,65"
  local proxy_server_name = "psw-proxy-server"
@@ -186,7 +186,7 @@
  for _, server_param in ipairs(DIRECT_SERVERS) do
  	table.insert(config_lines, server_param .. " -group direct -exclude-default-group")
  end
-@@ -805,8 +739,37 @@ if DEFAULT_DNS_GROUP then
+@@ -751,8 +685,37 @@
  	log(string.format("  - 默认 DNS 分组：%s", DEFAULT_DNS_GROUP == AUTO_GROUP and "自动" or DEFAULT_DNS_GROUP))
  end
  
