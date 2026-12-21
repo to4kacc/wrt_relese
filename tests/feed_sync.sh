@@ -26,6 +26,19 @@ git -C "$WORK/packages/kept" log -1 --format=%ct | grep -Eq '^[0-9]+$'
 [[ -z $(git -C "$WORK/packages/kept" config --get remote.origin.partialclonefilter || true) ]]
 echo "PASS: keep_git preserves shallow history without partial-clone filtering"
 
+mkdir -p "$WORK/origin/pkg"
+printf 'snapshot\n' > "$WORK/origin/pkg/value.txt"
+git -C "$WORK/origin" add pkg/value.txt
+git -C "$WORK/origin" -c user.name=QA -c user.email=qa@example.invalid commit -qm snapshot-pkg
+PINNED_SHA=$(git -C "$WORK/origin" rev-parse HEAD)
+printf 'rolling\n' > "$WORK/origin/pkg/value.txt"
+git -C "$WORK/origin" add pkg/value.txt
+git -C "$WORK/origin" -c user.name=QA -c user.email=qa@example.invalid commit -qm rolling
+git -C "$WORK/origin" config uploadpack.allowAnySHA1InWant true
+sync_sparse_packages_to_feed_dir "$URL" "main@$PINNED_SHA" "$WORK/packages" pinned pkg
+grep -q 'snapshot' "$WORK/packages/pkg/value.txt"
+echo "PASS: sparse synchronization honors the pinned commit"
+
 git init -q -b main "$WORK/invalid"
 git -C "$WORK/invalid" -c user.name=QA -c user.email=qa@example.invalid commit -q --allow-empty -m invalid
 if sync_repo_root_package_to_feed_dir "file://$WORK/invalid" main "$WORK/packages" invalid kept 1; then
