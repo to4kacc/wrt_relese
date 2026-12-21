@@ -1,6 +1,6 @@
 --- a/root/usr/share/passwall/app.sh
 +++ b/root/usr/share/passwall/app.sh
-@@ -1090,6 +1090,19 @@
+@@ -1091,6 +1091,19 @@
  	fi
  }
  
@@ -20,7 +20,7 @@
  del_smartdns_conf() {
  	local smartdns_conf="/tmp/etc/smartdns/passwall.conf"
  	local custom_conf="/etc/smartdns/custom.conf"
-@@ -1320,11 +1333,51 @@
+@@ -1338,11 +1351,51 @@
  				echolog "  * SmartDNS 临时配置目录创建失败，PassWall 启动中止！"
  				return 1
  			fi
