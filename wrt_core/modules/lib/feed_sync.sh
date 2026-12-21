@@ -12,13 +12,21 @@ sync_sparse_packages_to_feed_dir() {
     local tmp_dir
     local missing_packages=()
     local clone_args=(clone --depth 1 --filter=blob:none --sparse)
+    local clone_branch="$repo_branch"
+    local pin_commit=""
     local pkg
     local target_pkg
 
+    # 支持 branch@commit 形式锁定提交，避免上游滚动更新导致补丁失效。
+    if [[ "$repo_branch" == *@* ]]; then
+        clone_branch="${repo_branch%%@*}"
+        pin_commit="${repo_branch#*@}"
+    fi
+
     tmp_dir=$(mktemp -d) || return 1
 
-    if [ -n "$repo_branch" ]; then
-        clone_args+=(-b "$repo_branch")
+    if [ -n "$clone_branch" ]; then
+        clone_args+=(-b "$clone_branch")
     fi
 
     clone_args+=("$repo_url" "$tmp_dir")
@@ -28,6 +36,16 @@ sync_sparse_packages_to_feed_dir() {
         echo "错误：从 $repo_url 拉取仓库骨架失败" >&2
         rm -rf "$tmp_dir"
         return 1
+    fi
+
+    if [ -n "$pin_commit" ]; then
+        if ! git_retry -C "$tmp_dir" fetch --depth 1 origin "$pin_commit" || \
+           ! git_retry -C "$tmp_dir" checkout --detach FETCH_HEAD; then
+            echo "错误：无法将 $repo_label 检出到指定提交 $pin_commit" >&2
+            rm -rf "$tmp_dir"
+            return 1
+        fi
+        echo "已将 $repo_label 锁定到提交 $pin_commit"
     fi
 
     if ! git_retry -C "$tmp_dir" sparse-checkout set "${packages[@]}"; then
