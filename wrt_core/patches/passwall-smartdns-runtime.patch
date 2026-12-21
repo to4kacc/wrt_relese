@@ -1,6 +1,6 @@
 --- a/root/usr/share/passwall/app.sh
 +++ b/root/usr/share/passwall/app.sh
-@@ -1068,9 +1068,26 @@
+@@ -1069,9 +1069,26 @@
  	#echolog "清除定时执行命令。"
  }
  
@@ -28,7 +28,7 @@
  }
  
  del_smartdns_conf() {
-@@ -1081,7 +1098,9 @@
+@@ -1082,7 +1099,9 @@
  		sed -i "\|^conf-file ${smartdns_conf}$|d" "$custom_conf"
  	fi
  	rm -rf /tmp/smartdns.cache
@@ -39,7 +39,7 @@
  }
  
  get_direct_dns_mode() {
-@@ -1293,6 +1312,14 @@
+@@ -1311,6 +1330,14 @@
  			esac
  			local smartdns_config="/tmp/etc/smartdns/passwall.conf"
  			local subnet_ip=$(config_n_get @global[0] remote_dns_client_ip)
@@ -54,7 +54,7 @@
  			echolog "  - SmartDNS(127.0.0.1#${smartdns_listen_port})，直连 DNS：${SMARTDNS_DIRECT_DNS} -> 分组(direct)"
  			[ "${SMARTDNS_LOCAL_PORT:-0}" != "0" ] && echolog "  - SmartDNS 直连入口：${LOCAL_DNS} -> 分组(direct)"
  
-@@ -1306,7 +1333,7 @@
+@@ -1324,7 +1351,7 @@
  				echolog "  * SmartDNS 配置生成失败！"
  				return 1
  			}
@@ -65,7 +65,7 @@
  		else
 --- a/luasrc/controller/passwall.lua
 +++ b/luasrc/controller/passwall.lua
-@@ -342,8 +342,19 @@
+@@ -386,8 +386,19 @@
  	local e = {}
  	local dns_shunt = uci_get("@global[0]", "dns_shunt") or "dnsmasq"
  	if dns_shunt == "smartdns" then
